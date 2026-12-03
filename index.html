@@ -52,7 +52,7 @@
   .links .meta{font-size:13px;color:var(--muted)}
   .links h2{font-size:13px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);margin:26px 0 10px}
   .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
-  .lk{display:flex;gap:12px;align-items:flex-start;background:#fff;border:1px solid #e3e0d8;border-radius:12px;padding:14px;text-decoration:none;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.04)}
+  .lk{display:flex;gap:12px;align-items:center;background:#fff;border:1px solid #e3e0d8;border-radius:12px;padding:14px;text-decoration:none;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.04)}
   .lk:hover{border-color:var(--brand);box-shadow:0 2px 10px rgba(122,31,43,.12)}
   .lk:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
   .lk .badge{flex:none;width:36px;height:36px;border-radius:9px;background:#fbeef0;color:var(--brand);display:grid;place-items:center;font-weight:800}
@@ -110,7 +110,7 @@ const TABS = [
    (Section groups the links, e.g. "Forms" or "Schedules". Description is optional.)
    Then in the sheet: File → Share → Publish to web → pick that tab → Comma-separated values (.csv) → Publish,
    and paste the link it gives you between the quotes below. Changes show up within about 5 minutes. */
-const LINKS_SHEET_CSV = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vSrQ6yuh0PX5HwsAy0A6F9yoLEP-AWwUditL37Q6lFvBlBiE4Ym3jNzu02ImdygOl7FFvG9XpvUvPFs/pub?gid=1648540761&single=true&output=csv';
+const LINKS_SHEET_CSV = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vRnJwul_oKv1qJCU4tJsjE16FMh06eWwcWcq8CG_ZoYt97YTZyDS7uuxO__yTXXDeVoBJHW9DYPtwTa/pub?gid=438412415&single=true&output=csv';
 
 const ICONS = {
   calendar: '<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>',
@@ -163,14 +163,24 @@ function toLinks(rows){
   const iS = col('section','category','group'), iN = col('name','title','label'), iL = col('link','url','address'), iD = col('description','notes','note','details');
   if(iL < 0) throw new Error('The sheet needs a "Link" column in row 1 (and Section, Name, Description).');
   return rows.slice(1).map(r => ({ section:(r[iS]||'').trim() || 'Links', name:(r[iN]||'').trim(), url:(r[iL]||'').trim(), desc:(r[iD]||'').trim() }))
-    .filter(l => /^https?:\/\//i.test(l.url)).map(l => ({ ...l, name: l.name || l.url.replace(/^https?:\/\//i,'').replace(/\/$/,'') }));
+    .filter(l => /^https?:\/\//i.test(l.url)).map(l => ({ ...l, name: l.name || 'Untitled link' }));
+}
+// Accepts the "Web page" publish link too (…/pubhtml…) and turns it into the CSV one.
+function csvUrl(u){
+  u = String(u || '').trim();
+  u = u.replace('/pubhtml', '/pub');
+  if(/\/pub(\?|$)/.test(u) && !/[?&]output=csv/.test(u)) u += (u.includes('?') ? '&' : '?') + 'output=csv';
+  return u;
 }
 async function fetchLinks(force){
   if(!LINKS_SHEET_CSV) return { links:null };
+  const src = csvUrl(LINKS_SHEET_CSV);
   const cached = (() => { try{ return JSON.parse(LS.get('finn_links') || 'null'); }catch(e){ return null; } })();
   if(cached && !force && Date.now() - cached.at < 5*60*1000) return { links:cached.links, at:cached.at };
   try{
-    const res = await fetch(LINKS_SHEET_CSV + (LINKS_SHEET_CSV.includes('?') ? '&' : '?') + 't=' + Date.now());
+    let res;
+    try{ res = await fetch(src); }
+    catch(e){ throw new Error("Couldn't load the links sheet. In the sheet, use File → Share → Publish to web and choose Comma-separated values (.csv), not Web page. If it's an SCU sheet, also uncheck the option that limits it to Santa Clara University."); }
     if(!res.ok) throw new Error('The sheet link answered with an error (' + res.status + '). Check that it is published to the web as CSV.');
     const text = await res.text();
     if(/^\s*<!doctype html|<html/i.test(text)) throw new Error('That link gives a web page, not CSV. In the sheet use File → Share → Publish to web → Comma-separated values (.csv).');
@@ -178,8 +188,8 @@ async function fetchLinks(force){
     LS.set('finn_links', JSON.stringify({ at:Date.now(), links }));
     return { links, at:Date.now() };
   }catch(err){
-    if(cached) return { links:cached.links, at:cached.at, error:'Showing the last saved list. ' + err.message };
-    return { links:[], error:err.message };
+    if(cached) return { links:cached.links, at:cached.at, error:'Showing the last saved list. ' + err.message, src };
+    return { links:[], error:err.message, failed:true, src };
   }
 }
 function renderLinks(panel, force){
@@ -188,7 +198,7 @@ function renderLinks(panel, force){
     <div class="meta" id="lmeta">Loading…</div><div id="lbody"></div></div>`;
   const q = panel.querySelector('#lq'), body = panel.querySelector('#lbody'), meta = panel.querySelector('#lmeta');
   panel.querySelector('#lr').onclick = () => renderLinks(panel, true);
-  fetchLinks(force).then(({ links, at, error }) => {
+  fetchLinks(force).then(({ links, at, error, failed, src }) => {
     if(links === null){
       meta.textContent = '';
       body.innerHTML = `<div class="note"><b>No links yet.</b> Links on this page come from a Google Sheet:<br><br>
@@ -197,12 +207,20 @@ function renderLinks(panel, force){
         3. Paste that link into <code>LINKS_SHEET_CSV</code> near the top of this page's code.</div>`;
       return;
     }
+    if(failed){
+      meta.textContent = '';
+      body.innerHTML = `<div class="err">${esc(error)}</div>
+        <div class="note"><b>Test it:</b> open <a href="${esc(src)}" target="_blank" rel="noopener">the sheet's link</a> in a private/incognito window.<br><br>
+        • If you see rows of text separated by commas (or a .csv file downloads), the sheet is fine. Click Refresh above.<br>
+        • If Google asks you to sign in, the sheet is only published to Santa Clara University. In the sheet: File → Share → Publish to web → <b>Published content and settings</b> → uncheck the SCU-only option. If SCU won't allow that, make the links sheet in a personal Gmail account instead.</div>`;
+      return;
+    }
     const draw = () => {
       const term = q.value.trim().toLowerCase();
       const shown = links.filter(l => !term || (l.name + ' ' + l.desc + ' ' + l.section + ' ' + l.url).toLowerCase().includes(term));
       const sections = [...new Set(shown.map(l => l.section))];
       body.innerHTML = (error ? `<div class="err">${esc(error)}</div>` : '') + (sections.map(sec => `<h2>${esc(sec)}</h2><div class="grid">${shown.filter(l => l.section === sec).map(l =>
-        `<a class="lk" href="${esc(l.url)}" target="_blank" rel="noopener"><span class="badge">${esc(l.name.trim()[0] || '•').toUpperCase()}</span><div><b>${esc(l.name)}</b>${l.desc ? `<span>${esc(l.desc)}</span>` : `<span>${esc(l.url.replace(/^https?:\/\//i,''))}</span>`}</div></a>`).join('')}</div>`).join('')
+        `<a class="lk" href="${esc(l.url)}" target="_blank" rel="noopener"><span class="badge">${esc(l.name.trim()[0] || '•').toUpperCase()}</span><div><b>${esc(l.name)}</b>${l.desc ? `<span>${esc(l.desc)}</span>` : ''}</div></a>`).join('')}</div>`).join('')
         || `<div class="note">${term ? 'No links match that search.' : 'The sheet has no links yet. Add rows with a Link starting with https://.'}</div>`);
     };
     meta.textContent = `${links.length} link${links.length===1?'':'s'}` + (at ? ` · updated ${new Date(at).toLocaleTimeString([], { hour:'numeric', minute:'2-digit' })}` : '');
