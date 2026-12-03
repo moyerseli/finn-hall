@@ -100,8 +100,8 @@
    ============================================================ */
 const TABS = [
   { id: 'events',   name: 'Event posters',      url: 'https://moyerseli.github.io/event-posters/', icon: 'calendar' },
-  { id: 'boards',   name: 'Bulletin boards',    url: 'https://moyerseli.github.io/bulletin-board/', icon: 'board' },
-  { id: 'checkout', name: 'Equipment checkout', url: 'https://moyerseli.github.io/checkout/',       icon: 'box' },
+  { id: 'boards',   name: 'Bulletin boards',    url: 'https://moyerseli.github.io/BulletinBoard/',  icon: 'board' },
+  { id: 'checkout', name: 'Equipment checkout', url: 'https://moyerseli.github.io/checkout/finn.html', icon: 'box' },
   { id: 'links',    name: 'Important links',    type: 'links',                                     icon: 'link' }
 ];
 
@@ -210,6 +210,8 @@ function renderLinks(panel, force){
   });
 }
 
+// Put the keyboard in the open site, so a USB ID scanner (which types like a keyboard) reaches the checkout page.
+function focusTab(el){ if(el && el.tagName === 'IFRAME'){ try{ el.contentWindow.focus(); }catch(e){} } }
 function show(id){
   const tab = TABS.find(t => t.id === id);
   // Each site loads the first time its tab is opened, then stays open so switching tabs keeps your place.
@@ -221,13 +223,14 @@ function show(id){
     const f = document.createElement('iframe');
     f.title = tab.name; f.src = tab.url; f.dataset.id = id;
     f.setAttribute('allow', 'clipboard-read; clipboard-write; fullscreen');
-    f.onload = () => { if(f.classList.contains('on')) loading.hidden = true; };
+    f.onload = () => { if(f.classList.contains('on')){ loading.hidden = true; focusTab(f); } };
     frames.appendChild(f); made[id] = f;
     loading.hidden = false;
   } else loading.hidden = true;
   if(tab.type === 'links') loading.hidden = true;
   Object.values(made).forEach(f => f.classList.toggle('on', f.dataset.id === id));
   nav.querySelectorAll('a').forEach(a => { const on = a.dataset.id === id; a.classList.toggle('on', on); a.setAttribute('aria-current', on ? 'page' : 'false'); });
+  setTimeout(() => focusTab(made[id]), 30);
   solo.style.visibility = tab.url ? '' : 'hidden';
   if(tab.url) solo.href = tab.url;
   document.title = `${tab.name} · Finn Hall`;
