@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Finn Hall</title>
+<style>
+  :root{ --brand:#7a1f2b; --brand-dark:#5e1621; --bg:#f5f3ee; --ink:#1f2328; --muted:#646a73; --side:232px; }
+  *{box-sizing:border-box;min-width:0}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+  body{display:flex;height:100dvh;overflow:hidden}
+
+  /* Sidebar */
+  aside{flex:none;width:var(--side);background:var(--brand);color:#fff;display:flex;flex-direction:column;transition:width .18s ease}
+  .name{padding:20px 18px 18px;display:flex;align-items:flex-start;gap:8px}
+  .name div{flex:1;overflow:hidden}
+  .name small{display:block;font-size:11px;letter-spacing:.5px;line-height:1.3;margin-bottom:2px;text-transform:uppercase;opacity:.8;font-weight:600}
+  .name b{font-size:20px}
+  .fold{flex:none;background:none;border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:8px;width:32px;height:32px;cursor:pointer;font-size:16px;line-height:1}
+  .fold:hover{background:rgba(255,255,255,.12)}
+  nav{display:flex;flex-direction:column;gap:2px;padding:4px 0 0 10px;flex:1;overflow-y:auto}
+  nav a{display:flex;align-items:center;gap:12px;color:#fff;text-decoration:none;font-weight:600;padding:12px 14px;border-radius:10px 0 0 10px;opacity:.85;white-space:nowrap;min-height:46px}
+  nav a:hover{opacity:1;background:rgba(255,255,255,.1)}
+  nav a.on{background:var(--bg);color:var(--brand);opacity:1}
+  nav a:focus-visible{outline:2px solid #fff;outline-offset:-4px}
+  nav a .ic{flex:none;width:22px;height:22px;display:grid;place-items:center}
+  nav a .ic svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .solo{margin:12px 14px 18px;color:#fff;font-size:13px;font-weight:600;text-decoration:none;border:1px solid rgba(255,255,255,.4);border-radius:8px;padding:8px 10px;text-align:center;white-space:nowrap;overflow:hidden}
+  .solo:hover{background:rgba(255,255,255,.12)}
+
+  /* Collapsed: icons only */
+  body.folded aside{width:68px}
+  body.folded .name{padding:16px 0 14px;justify-content:center}
+  body.folded .name div, body.folded nav a .label, body.folded .solo .label{display:none}
+  body.folded nav{padding-left:8px}
+  body.folded nav a{justify-content:center;padding:12px 0}
+  body.folded .solo{margin:12px 10px 18px;padding:8px 0}
+
+  main{flex:1;position:relative}
+  iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:var(--bg);display:none}
+  iframe.on{display:block}
+  .loading{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);pointer-events:none}
+  .loading[hidden]{display:none}
+  .panel{position:absolute;inset:0;overflow-y:auto;display:none}
+  .panel.on{display:block}
+  .links{max-width:980px;margin:0 auto;padding:28px 24px 60px}
+  .links h1{font-size:28px;margin:0 0 4px;line-height:1.1}
+  .links .top{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:14px 0 6px}
+  .links input[type=search]{flex:1;min-width:200px;font:inherit;font-size:16px;border:1px solid #d6d2c8;border-radius:10px;padding:10px 12px;background:#fff}
+  .links input[type=search]:focus{outline:2px solid #e9b8bf;border-color:var(--brand)}
+  .links .refresh{font:inherit;font-weight:600;border:1px solid #d6d2c8;background:#fff;border-radius:10px;padding:10px 14px;cursor:pointer;min-height:44px}
+  .links .meta{font-size:13px;color:var(--muted)}
+  .links h2{font-size:13px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);margin:26px 0 10px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
+  .lk{display:flex;gap:12px;align-items:flex-start;background:#fff;border:1px solid #e3e0d8;border-radius:12px;padding:14px;text-decoration:none;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.04)}
+  .lk:hover{border-color:var(--brand);box-shadow:0 2px 10px rgba(122,31,43,.12)}
+  .lk:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+  .lk .badge{flex:none;width:36px;height:36px;border-radius:9px;background:#fbeef0;color:var(--brand);display:grid;place-items:center;font-weight:800}
+  .lk b{display:block;line-height:1.25}
+  .lk span{display:block;font-size:13px;color:var(--muted);margin-top:3px;overflow-wrap:anywhere}
+  .note{background:#fff;border:1px dashed #cfc8bb;border-radius:12px;padding:18px 20px;margin-top:18px;color:var(--muted);font-size:14px}
+  .note b{color:var(--ink)}
+  .note code{background:#f1efe9;border-radius:4px;padding:1px 5px}
+  .err{background:#fde8e6;color:#8f1d12;border-radius:10px;padding:10px 12px;font-size:14px;margin-top:10px}
+
+  /* Phones: tabs across the top instead */
+  @media (max-width:760px){
+    body{flex-direction:column}
+    aside, body.folded aside{width:auto;flex-direction:row;flex-wrap:wrap;align-items:center}
+    .name, body.folded .name{padding:10px 16px 6px;flex:1;justify-content:flex-start;order:1}
+    body.folded .name div{display:block}
+    .fold{display:none}
+    .solo, body.folded .solo{margin:0 14px 0 0;padding:6px 10px;order:2}
+    body.folded .solo .label{display:inline}
+    nav, body.folded nav{order:3;flex-direction:row;flex-basis:100%;overflow-x:auto;padding:0 8px;scrollbar-width:none}
+    nav::-webkit-scrollbar{display:none}
+    nav a, body.folded nav a{flex:none;border-radius:10px 10px 0 0;padding:10px 14px;justify-content:flex-start}
+    body.folded nav a .label{display:inline}
+    nav a .ic{display:none}
+  }
+  @media (prefers-reduced-motion:reduce){ aside{transition:none} }
+</style>
+</head>
+<body>
+<aside>
+  <div class="name"><div><small>Santa Clara University</small><b>Finn Hall</b></div>
+    <button class="fold" id="fold" title="Collapse sidebar" aria-label="Collapse sidebar">‹</button></div>
+  <nav id="tabs" aria-label="Finn Hall sites"></nav>
+  <a class="solo" id="solo" href="#" target="_blank" rel="noopener" title="Open this site by itself">↗<span class="label"> Open by itself</span></a>
+</aside>
+<main id="frames"><div class="loading" id="loading">Loading…</div></main>
+
+<script>
+{
+/* ============================================================
+   SETTINGS: the tabs. Each one shows one of the Finn Hall sites.
+   id = what goes after # in the link (finn-hall/#checkout), name = tab label,
+   url = the site's address, icon = calendar, board, box or link.
+   To add a tab, copy a line. To remove one, delete its line. The first tab opens by default.
+   ============================================================ */
+const TABS = [
+  { id: 'events',   name: 'Event posters',      url: 'https://moyerseli.github.io/event-posters/', icon: 'calendar' },
+  { id: 'boards',   name: 'Bulletin boards',    url: 'https://moyerseli.github.io/bulletin-board/', icon: 'board' },
+  { id: 'checkout', name: 'Equipment checkout', url: 'https://moyerseli.github.io/checkout/',       icon: 'box' },
+  { id: 'links',    name: 'Important links',    type: 'links',                                     icon: 'link' }
+];
+
+/* IMPORTANT LINKS: they come from a Google Sheet, so you add a link by adding a row (no code changes).
+   The sheet needs these column headers in row 1:  Section | Name | Link | Description
+   (Section groups the links, e.g. "Forms" or "Schedules". Description is optional.)
+   Then in the sheet: File → Share → Publish to web → pick that tab → Comma-separated values (.csv) → Publish,
+   and paste the link it gives you between the quotes below. Changes show up within about 5 minutes. */
+const LINKS_SHEET_CSV = '';
+
+const ICONS = {
+  calendar: '<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>',
+  board:    '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="1.5"/><path d="M7 21l2-4M17 21l-2-4M7 8h5M7 11h8"/></svg>',
+  box:      '<svg viewBox="0 0 24 24"><path d="M3.5 7.5L12 3l8.5 4.5v9L12 21l-8.5-4.5z"/><path d="M3.5 7.5L12 12l8.5-4.5M12 12v9"/></svg>',
+  link:     '<svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>'
+};
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LS = { get(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }, set(k, v){ try{ localStorage.setItem(k, v); }catch(e){} } };
+
+const nav = document.getElementById('tabs'), frames = document.getElementById('frames'), solo = document.getElementById('solo'),
+      loading = document.getElementById('loading'), fold = document.getElementById('fold');
+const made = {};
+nav.innerHTML = TABS.map(t => `<a href="#${esc(t.id)}" data-id="${esc(t.id)}" title="${esc(t.name)}"><span class="ic">${ICONS[t.icon] || ICONS.link}</span><span class="label">${esc(t.name)}</span></a>`).join('');
+
+// Collapse button (remembered per browser).
+function setFold(on){
+  document.body.classList.toggle('folded', on);
+  fold.textContent = on ? '›' : '‹';
+  fold.title = fold.ariaLabel = on ? 'Expand sidebar' : 'Collapse sidebar';
+  LS.set('finn_fold', on ? '1' : '');
+}
+fold.onclick = () => setFold(!document.body.classList.contains('folded'));
+setFold(LS.get('finn_fold') === '1');
+
+function current(){
+  const h = location.hash.slice(1);
+  if(TABS.some(t => t.id === h)) return h;
+  const last = LS.get('finn_tab');
+  return TABS.some(t => t.id === last) ? last : TABS[0].id;
+}
+/* ---------- Important links tab ---------- */
+// Reads CSV text (handles quotes, commas and line breaks inside cells).
+function parseCSV(text){
+  const rows = [[]]; let cell = '', q = false;
+  for(let i = 0; i < text.length; i++){
+    const c = text[i];
+    if(q){ if(c === '"'){ if(text[i+1] === '"'){ cell += '"'; i++; } else q = false; } else cell += c; }
+    else if(c === '"') q = true;
+    else if(c === ','){ rows[rows.length-1].push(cell); cell = ''; }
+    else if(c === '\n' || c === '\r'){ if(c === '\r' && text[i+1] === '\n') i++; rows[rows.length-1].push(cell); cell = ''; rows.push([]); }
+    else cell += c;
+  }
+  rows[rows.length-1].push(cell);
+  return rows.filter(r => r.some(x => x.trim()));
+}
+function toLinks(rows){
+  const head = (rows[0] || []).map(h => h.trim().toLowerCase());
+  const col = (...names) => head.findIndex(h => names.some(n => h === n || h.startsWith(n)));
+  const iS = col('section','category','group'), iN = col('name','title','label'), iL = col('link','url','address'), iD = col('description','notes','note','details');
+  if(iL < 0) throw new Error('The sheet needs a "Link" column in row 1 (and Section, Name, Description).');
+  return rows.slice(1).map(r => ({ section:(r[iS]||'').trim() || 'Links', name:(r[iN]||'').trim(), url:(r[iL]||'').trim(), desc:(r[iD]||'').trim() }))
+    .filter(l => /^https?:\/\//i.test(l.url)).map(l => ({ ...l, name: l.name || l.url.replace(/^https?:\/\//i,'').replace(/\/$/,'') }));
+}
+async function fetchLinks(force){
+  if(!LINKS_SHEET_CSV) return { links:null };
+  const cached = (() => { try{ return JSON.parse(LS.get('finn_links') || 'null'); }catch(e){ return null; } })();
+  if(cached && !force && Date.now() - cached.at < 5*60*1000) return { links:cached.links, at:cached.at };
+  try{
+    const res = await fetch(LINKS_SHEET_CSV + (LINKS_SHEET_CSV.includes('?') ? '&' : '?') + 't=' + Date.now());
+    if(!res.ok) throw new Error('The sheet link answered with an error (' + res.status + '). Check that it is published to the web as CSV.');
+    const text = await res.text();
+    if(/^\s*<!doctype html|<html/i.test(text)) throw new Error('That link gives a web page, not CSV. In the sheet use File → Share → Publish to web → Comma-separated values (.csv).');
+    const links = toLinks(parseCSV(text));
+    LS.set('finn_links', JSON.stringify({ at:Date.now(), links }));
+    return { links, at:Date.now() };
+  }catch(err){
+    if(cached) return { links:cached.links, at:cached.at, error:'Showing the last saved list. ' + err.message };
+    return { links:[], error:err.message };
+  }
+}
+function renderLinks(panel, force){
+  panel.innerHTML = `<div class="links"><h1>Important links</h1>
+    <div class="top"><input type="search" id="lq" placeholder="Search links" aria-label="Search links"><button class="refresh" id="lr">Refresh</button></div>
+    <div class="meta" id="lmeta">Loading…</div><div id="lbody"></div></div>`;
+  const q = panel.querySelector('#lq'), body = panel.querySelector('#lbody'), meta = panel.querySelector('#lmeta');
+  panel.querySelector('#lr').onclick = () => renderLinks(panel, true);
+  fetchLinks(force).then(({ links, at, error }) => {
+    if(links === null){
+      meta.textContent = '';
+      body.innerHTML = `<div class="note"><b>No links yet.</b> Links on this page come from a Google Sheet:<br><br>
+        1. Make a sheet with <code>Section</code>, <code>Name</code>, <code>Link</code>, <code>Description</code> in row 1, one link per row.<br>
+        2. In the sheet: File → Share → <b>Publish to web</b> → choose the tab → <b>Comma-separated values (.csv)</b> → Publish.<br>
+        3. Paste that link into <code>LINKS_SHEET_CSV</code> near the top of this page's code.</div>`;
+      return;
+    }
+    const draw = () => {
+      const term = q.value.trim().toLowerCase();
+      const shown = links.filter(l => !term || (l.name + ' ' + l.desc + ' ' + l.section + ' ' + l.url).toLowerCase().includes(term));
+      const sections = [...new Set(shown.map(l => l.section))];
+      body.innerHTML = (error ? `<div class="err">${esc(error)}</div>` : '') + (sections.map(sec => `<h2>${esc(sec)}</h2><div class="grid">${shown.filter(l => l.section === sec).map(l =>
+        `<a class="lk" href="${esc(l.url)}" target="_blank" rel="noopener"><span class="badge">${esc(l.name.trim()[0] || '•').toUpperCase()}</span><div><b>${esc(l.name)}</b>${l.desc ? `<span>${esc(l.desc)}</span>` : `<span>${esc(l.url.replace(/^https?:\/\//i,''))}</span>`}</div></a>`).join('')}</div>`).join('')
+        || `<div class="note">${term ? 'No links match that search.' : 'The sheet has no links yet. Add rows with a Link starting with https://.'}</div>`);
+    };
+    meta.textContent = `${links.length} link${links.length===1?'':'s'}` + (at ? ` · updated ${new Date(at).toLocaleTimeString([], { hour:'numeric', minute:'2-digit' })}` : '');
+    q.oninput = draw; draw();
+  });
+}
+
+function show(id){
+  const tab = TABS.find(t => t.id === id);
+  // Each site loads the first time its tab is opened, then stays open so switching tabs keeps your place.
+  if(!made[id] && tab.type === 'links'){
+    const d = document.createElement('div'); d.className = 'panel'; d.dataset.id = id;
+    frames.appendChild(d); made[id] = d; renderLinks(d);
+  }
+  if(!made[id]){
+    const f = document.createElement('iframe');
+    f.title = tab.name; f.src = tab.url; f.dataset.id = id;
+    f.setAttribute('allow', 'clipboard-read; clipboard-write; fullscreen');
+    f.onload = () => { if(f.classList.contains('on')) loading.hidden = true; };
+    frames.appendChild(f); made[id] = f;
+    loading.hidden = false;
+  } else loading.hidden = true;
+  if(tab.type === 'links') loading.hidden = true;
+  Object.values(made).forEach(f => f.classList.toggle('on', f.dataset.id === id));
+  nav.querySelectorAll('a').forEach(a => { const on = a.dataset.id === id; a.classList.toggle('on', on); a.setAttribute('aria-current', on ? 'page' : 'false'); });
+  solo.style.visibility = tab.url ? '' : 'hidden';
+  if(tab.url) solo.href = tab.url;
+  document.title = `${tab.name} · Finn Hall`;
+  LS.set('finn_tab', id);
+  nav.querySelector('a.on').scrollIntoView({ block:'nearest', inline:'nearest' });
+}
+addEventListener('hashchange', () => show(current()));
+show(current());
+}
+</script>
+</body>
+</html>
