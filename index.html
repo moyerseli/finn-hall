@@ -45,21 +45,24 @@
   .loading[hidden]{display:none}
   .panel{position:absolute;inset:0;overflow-y:auto;display:none}
   .panel.on{display:block}
-  .links{max-width:980px;margin:0 auto;padding:28px 24px 60px}
-  .links h1{font-size:28px;margin:0 0 4px;line-height:1.1}
-  .links .top{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:14px 0 6px}
-  .links input[type=search]{flex:1;min-width:200px;font:inherit;font-size:16px;border:1px solid #d6d2c8;border-radius:10px;padding:10px 12px;background:#fff}
+  .links{max-width:980px;margin:0 auto;padding:20px 24px 40px}
+  .links .top{display:flex;gap:8px 10px;align-items:center;flex-wrap:wrap;margin:0 0 4px}
+  .links h1{font-size:22px;margin:0 auto 0 0;line-height:1.2}
+  .links input[type=search]{flex:0 1 260px;font:inherit;font-size:16px;border:1px solid #d6d2c8;border-radius:8px;padding:5px 10px;background:#fff;min-height:36px}
   .links input[type=search]:focus{outline:2px solid #e9b8bf;border-color:var(--brand)}
-  .links .refresh{font:inherit;font-weight:600;border:1px solid #d6d2c8;background:#fff;border-radius:10px;padding:10px 14px;cursor:pointer;min-height:44px}
+  .links .refresh{font:inherit;font-size:14px;font-weight:600;border:1px solid #d6d2c8;background:#fff;border-radius:8px;padding:5px 12px;cursor:pointer;min-height:36px}
   .links .meta{font-size:13px;color:var(--muted)}
-  .links h2{font-size:13px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);margin:26px 0 10px}
-  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
-  .lk{display:flex;gap:12px;align-items:center;background:#fff;border:1px solid #e3e0d8;border-radius:12px;padding:14px;text-decoration:none;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.04)}
-  .lk:hover{border-color:var(--brand);box-shadow:0 2px 10px rgba(122,31,43,.12)}
-  .lk:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
-  .lk .badge{flex:none;width:36px;height:36px;border-radius:9px;background:#fbeef0;color:var(--brand);display:grid;place-items:center;font-weight:800}
-  .lk b{display:block;line-height:1.25}
-  .lk span{display:block;font-size:13px;color:var(--muted);margin-top:3px;overflow-wrap:anywhere}
+  /* The list: sections flow into two columns when there's room, one line per link. */
+  .cols{columns:2 340px;column-gap:36px;margin-top:12px}
+  .sec{break-inside:avoid;padding-bottom:16px}
+  .sec.long{break-inside:auto}
+  .links h2{font-size:14px;color:var(--brand);margin:0;padding:0 8px 4px;border-bottom:1px solid #d6d2c8;break-after:avoid}
+  .lk{display:block;padding:5px 8px;border-bottom:1px solid #e6e2d9;text-decoration:none;color:var(--ink);font-size:14px;line-height:1.35;overflow-wrap:anywhere;break-inside:avoid}
+  .lk:hover{background:#fff}
+  .lk:hover b{color:var(--brand);text-decoration:underline}
+  .lk:focus-visible{outline:2px solid var(--brand);outline-offset:-2px}
+  .lk b{font-weight:600}
+  .lk span{font-size:13px;color:var(--muted);margin-left:8px}
   .note{background:#fff;border:1px dashed #cfc8bb;border-radius:12px;padding:18px 20px;margin-top:18px;color:var(--muted);font-size:14px}
   .note b{color:var(--ink)}
   .note code{background:#f1efe9;border-radius:4px;padding:1px 5px}
@@ -79,6 +82,11 @@
     nav a, body.folded nav a{flex:none;border-radius:10px 10px 0 0;padding:10px 14px;justify-content:flex-start}
     body.folded nav a .label{display:inline}
     nav a .ic{display:none}
+    .links{padding:14px 12px 32px}
+    .links h1{flex-basis:100%}
+    .links input[type=search]{flex:1;min-height:44px}
+    .links .refresh{min-height:44px}
+    .lk{padding:11px 8px}
   }
   @media (prefers-reduced-motion:reduce){ aside{transition:none} }
 </style>
@@ -194,8 +202,8 @@ async function fetchLinks(force){
   }
 }
 function renderLinks(panel, force){
-  panel.innerHTML = `<div class="links"><h1>Important links</h1>
-    <div class="top"><input type="search" id="lq" placeholder="Search links" aria-label="Search links"><button class="refresh" id="lr">Refresh</button></div>
+  panel.innerHTML = `<div class="links">
+    <div class="top"><h1>Important links</h1><input type="search" id="lq" placeholder="Search links" aria-label="Search links"><button class="refresh" id="lr">Refresh</button></div>
     <div class="meta" id="lmeta">Loading…</div><div id="lbody"></div></div>`;
   const q = panel.querySelector('#lq'), body = panel.querySelector('#lbody'), meta = panel.querySelector('#lmeta');
   panel.querySelector('#lr').onclick = () => renderLinks(panel, true);
@@ -220,9 +228,10 @@ function renderLinks(panel, force){
       const term = q.value.trim().toLowerCase();
       const shown = links.filter(l => !term || (l.name + ' ' + l.desc + ' ' + l.section + ' ' + l.url).toLowerCase().includes(term));
       const sections = [...new Set(shown.map(l => l.section))];
-      body.innerHTML = (error ? `<div class="err">${esc(error)}</div>` : '') + (sections.map(sec => `<h2>${esc(sec)}</h2><div class="grid">${shown.filter(l => l.section === sec).map(l =>
-        `<a class="lk" href="${esc(l.url)}" target="_blank" rel="noopener"><span class="badge">${esc(l.name.trim()[0] || '•').toUpperCase()}</span><div><b>${esc(l.name)}</b>${l.desc ? `<span>${esc(l.desc)}</span>` : ''}</div></a>`).join('')}</div>`).join('')
-        || `<div class="note">${term ? 'No links match that search.' : 'The sheet has no links yet. Add rows with a Link starting with https://.'}</div>`);
+      const row = l => `<a class="lk" href="${esc(l.url)}" target="_blank" rel="noopener"><b>${esc(l.name)}</b>${l.desc ? ` <span>${esc(l.desc)}</span>` : ''}</a>`;
+      const block = sec => { const ls = shown.filter(l => l.section === sec); return `<section class="sec${ls.length > 8 ? ' long' : ''}"><h2>${esc(sec)}</h2>${ls.map(row).join('')}</section>`; };
+      body.innerHTML = (error ? `<div class="err">${esc(error)}</div>` : '') + (sections.length ? `<div class="cols">${sections.map(block).join('')}</div>`
+        : `<div class="note">${term ? 'No links match that search.' : 'The sheet has no links yet. Add rows with a Link starting with https://.'}</div>`);
     };
     meta.textContent = `${links.length} link${links.length===1?'':'s'}` + (at ? ` · updated ${new Date(at).toLocaleTimeString([], { hour:'numeric', minute:'2-digit' })}` : '');
     q.oninput = draw; draw();
