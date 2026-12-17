@@ -57,12 +57,15 @@
   .sec{break-inside:avoid;padding-bottom:16px}
   .sec.long{break-inside:auto}
   .links h2{font-size:14px;color:var(--brand);margin:0;padding:0 8px 4px;border-bottom:1px solid #d6d2c8;break-after:avoid}
-  .lk{display:block;padding:5px 8px;border-bottom:1px solid #e6e2d9;text-decoration:none;color:var(--ink);font-size:14px;line-height:1.35;overflow-wrap:anywhere;break-inside:avoid}
+  .lk{display:flex;gap:9px;align-items:flex-start;padding:5px 8px;border-bottom:1px solid #e6e2d9;text-decoration:none;color:var(--ink);font-size:14px;line-height:1.35;overflow-wrap:anywhere;break-inside:avoid}
   .lk:hover{background:#fff}
   .lk:hover b{color:var(--brand);text-decoration:underline}
   .lk:focus-visible{outline:2px solid var(--brand);outline-offset:-2px}
   .lk b{font-weight:600}
-  .lk span{font-size:13px;color:var(--muted);margin-left:8px}
+  .lk .desc{font-size:13px;color:var(--muted);margin-left:8px}
+  .lk .fav{flex:none;width:16px;height:16px;margin-top:1.5px;color:var(--muted)}
+  .lk .fav img,.lk .fav svg{display:block;width:16px;height:16px;object-fit:contain}
+  .lk .fav svg{stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
   .note{background:#fff;border:1px dashed #cfc8bb;border-radius:12px;padding:18px 20px;margin-top:18px;color:var(--muted);font-size:14px}
   .note b{color:var(--ink)}
   .note code{background:#f1efe9;border-radius:4px;padding:1px 5px}
@@ -201,6 +204,56 @@ async function fetchLinks(force){
     return { links:[], error:err.message, failed:true, src };
   }
 }
+/* The small icon beside each link is the one that site shows in its browser tab.
+   Google files get their app's icon, the Finn Hall sites get the icon built into their own page,
+   and anything else gets the site's icon. If none can be found, a plain link symbol stays. */
+const G = 'https://ssl.gstatic.com/';
+const GOOGLE_ICONS = {
+  document:     [G + 'docs/documents/images/kix-favicon7.ico'],
+  spreadsheets: [G + 'docs/spreadsheets/favicon3.ico'],
+  presentation: [G + 'docs/presentations/images/favicon5.ico'],
+  forms:        [G + 'docs/spreadsheets/forms/favicon_qp2.png'],
+  drive:        [G + 'images/branding/product/1x/drive_2020q4_32dp.png'],
+  calendar:     [G + 'images/branding/product/1x/calendar_2020q4_32dp.png', 'https://calendar.google.com/googlecalendar/images/favicons_2020q4/calendar_31.ico']
+};
+const lookup = host => `https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=32`;
+// The addresses to try for a link's icon, best first.
+async function iconSources(url){
+  const u = new URL(url), host = u.hostname;
+  if(host === 'docs.google.com'){ const k = (u.pathname.match(/\/(document|spreadsheets|presentation|forms)\//) || [])[1]; return GOOGLE_ICONS[k || 'drive']; }
+  if(host === 'forms.gle') return GOOGLE_ICONS.forms;
+  if(host === 'drive.google.com') return GOOGLE_ICONS.drive;
+  if(host === 'calendar.google.com' || host === 'calendar.app.google') return GOOGLE_ICONS.calendar;
+  if(u.origin === location.origin){
+    const res = await fetch(u.origin + u.pathname);
+    if(!res.ok) return [];
+    const el = new DOMParser().parseFromString(await res.text(), 'text/html').querySelector('link[rel~="icon"]');
+    return el ? [new URL(el.getAttribute('href'), u).href] : [];
+  }
+  return [u.origin + '/favicon.ico', lookup(host), lookup(host.split('.').slice(-2).join('.'))];
+}
+// Loads one image. The lookup service answers with a tiny 16px globe when it has nothing, so that counts as a miss.
+const tryIcon = src => new Promise(done => {
+  const img = new Image(); img.alt = ''; img.referrerPolicy = 'no-referrer';
+  img.onload = () => done(src.includes('/s2/favicons') && img.naturalWidth <= 16 ? null : src);
+  img.onerror = () => done(null);
+  img.src = src;
+});
+const iconFor = {};  // one lookup per site, shared by every link to it
+function findIcon(url){
+  let key = url;
+  try{ const u = new URL(url); key = /(^|\.)google\.com$/.test(u.hostname) || u.origin === location.origin ? u.origin + u.pathname : u.origin; }catch(e){}
+  return iconFor[key] = iconFor[key] || (async () => {
+    try{ for(const src of await iconSources(url)) if(await tryIcon(src)) return src; }catch(e){}
+    return null;
+  })();
+}
+async function showIcon(el){
+  const src = await findIcon(el.dataset.url);
+  if(!src) return;
+  const img = new Image(); img.alt = ''; img.referrerPolicy = 'no-referrer'; img.src = src;
+  el.replaceChildren(img);
+}
 function renderLinks(panel, force){
   panel.innerHTML = `<div class="links">
     <div class="top"><h1>Important links</h1><input type="search" id="lq" placeholder="Search links" aria-label="Search links"><button class="refresh" id="lr">Refresh</button></div>
@@ -228,10 +281,11 @@ function renderLinks(panel, force){
       const term = q.value.trim().toLowerCase();
       const shown = links.filter(l => !term || (l.name + ' ' + l.desc + ' ' + l.section + ' ' + l.url).toLowerCase().includes(term));
       const sections = [...new Set(shown.map(l => l.section))];
-      const row = l => `<a class="lk" href="${esc(l.url)}" target="_blank" rel="noopener"><b>${esc(l.name)}</b>${l.desc ? ` <span>${esc(l.desc)}</span>` : ''}</a>`;
+      const row = l => `<a class="lk" href="${esc(l.url)}" target="_blank" rel="noopener"><span class="fav" data-url="${esc(l.url)}" aria-hidden="true">${ICONS.link}</span><div><b>${esc(l.name)}</b>${l.desc ? ` <span class="desc">${esc(l.desc)}</span>` : ''}</div></a>`;
       const block = sec => { const ls = shown.filter(l => l.section === sec); return `<section class="sec${ls.length > 8 ? ' long' : ''}"><h2>${esc(sec)}</h2>${ls.map(row).join('')}</section>`; };
       body.innerHTML = (error ? `<div class="err">${esc(error)}</div>` : '') + (sections.length ? `<div class="cols">${sections.map(block).join('')}</div>`
         : `<div class="note">${term ? 'No links match that search.' : 'The sheet has no links yet. Add rows with a Link starting with https://.'}</div>`);
+      body.querySelectorAll('.fav').forEach(showIcon);
     };
     meta.textContent = `${links.length} link${links.length===1?'':'s'}` + (at ? ` · updated ${new Date(at).toLocaleTimeString([], { hour:'numeric', minute:'2-digit' })}` : '');
     q.oninput = draw; draw();
