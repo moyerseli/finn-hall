@@ -108,11 +108,14 @@
 /* ============================================================
    SETTINGS: the tabs. Each one shows one of the Finn Hall sites.
    id = what goes after # in the link (finn-hall/#checkout), name = tab label,
-   url = the site's address, icon = calendar, board, box or link.
+   url = the site's address, icon = calendar, board, box, shelves, form or link.
    To add a tab, copy a line. To remove one, delete its line. The first tab opens by default.
    ============================================================ */
 const TABS = [
   { id: 'checkout', name: 'Front desk',         url: 'https://moyerseli.github.io/checkout/finn.html', icon: 'box' },
+  { id: 'storage',  name: 'Storage',            url: 'https://moyerseli.github.io/finn-hall/storage/', icon: 'shelves' },
+  { id: 'programs', name: 'Program Manager',    url: 'https://moyerseli.github.io/event-posters/admin.html', icon: 'calendar' },
+  { id: 'cfsite',   name: 'CF site',            url: 'https://moyerseli.github.io/event-posters/cf.html', icon: 'form' },
   { id: 'boards',   name: 'Bulletin boards',    url: 'https://moyerseli.github.io/BulletinBoard/',  icon: 'board' },
   { id: 'links',    name: 'Important links',    type: 'links',                                     icon: 'link' }
 ];
@@ -128,6 +131,8 @@ const ICONS = {
   calendar: '<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>',
   board:    '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="1.5"/><path d="M7 21l2-4M17 21l-2-4M7 8h5M7 11h8"/></svg>',
   box:      '<svg viewBox="0 0 24 24"><path d="M3.5 7.5L12 3l8.5 4.5v9L12 21l-8.5-4.5z"/><path d="M3.5 7.5L12 12l8.5-4.5M12 12v9"/></svg>',
+  shelves:  '<svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="1.5"/><path d="M4 9h16M4 15h16M9 6h2M9 12h2M9 18h2"/></svg>',
+  form:     '<svg viewBox="0 0 24 24"><rect x="5" y="3.5" width="14" height="17" rx="2"/><path d="M9 3.5h6v3H9zM8.5 11l1.5 1.5 3-3M8.5 16.5h7"/></svg>',
   link:     '<svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>'
 };
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
